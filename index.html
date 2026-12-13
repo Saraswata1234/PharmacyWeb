@@ -48,6 +48,7 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 #log{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto}
 #log li{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 #log time{color:var(--muted);font-size:12px;margin-right:8px}
+.l{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
 .empty{text-align:center;color:var(--muted);padding:20px}
 @media(max-width:760px){body{flex-direction:column}aside{width:100%;padding:14px}aside small{margin-bottom:10px}aside a{display:inline-block}main{padding:16px}}
 </style>
@@ -75,12 +76,12 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
   <section class="card" id="inventory">
     <h2>Medicine Inventory</h2>
     <div class="bar">
-      <input id="q" placeholder="Search name, category or batch...">
+      <input id="q" placeholder="Search name, category, batch or company...">
       <select id="f"><option value="all">All statuses</option><option value="ok">In stock</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="exp">Expired</option></select>
       <button class="g" id="reset">Reset</button>
     </div>
     <div class="wrap"><table>
-      <thead><tr><th>BATCH</th><th>MEDICINE</th><th>CATEGORY</th><th>PRICE</th><th>EXPIRY</th><th>QTY</th><th>STATUS</th><th>ACTION</th></tr></thead>
+      <thead><tr><th>BATCH</th><th>MEDICINE</th><th>CATEGORY</th><th>MANUFACTURER</th><th>PRICE</th><th>MFG DATE</th><th>EXPIRY</th><th>QTY</th><th>STATUS</th><th>ACTION</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
   </section>
@@ -91,8 +92,10 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
       <input id="n" placeholder="Medicine name">
       <select id="c"><option>Antibiotic</option><option>Painkiller</option><option>Antacid</option><option>Vitamin</option><option>Cold &amp; Flu</option><option>Other</option></select>
       <input id="b" placeholder="Batch ID">
+      <input id="co" placeholder="Manufacturing company">
       <input id="p" type="number" min="0" step="0.01" placeholder="Price (₹)">
-      <input id="e" type="date" aria-label="Expiry date">
+      <label class="l">Manufacturing date<input id="mf" type="date"></label>
+      <label class="l">Expiry date<input id="e" type="date"></label>
       <input id="u" type="number" min="0" placeholder="Quantity">
       <button id="addBtn">+ Add Medicine</button>
     </div>
@@ -107,16 +110,16 @@ td{padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 <script>
 const today=new Date().toISOString().slice(0,10);
 let meds=[
-  {b:'B-1001',n:'Paracetamol 500mg',c:'Painkiller',p:12,e:'2027-08-01',q:120},
-  {b:'B-1002',n:'Amoxicillin 250mg',c:'Antibiotic',p:45,e:'2027-03-15',q:8},
-  {b:'B-1003',n:'Vitamin C 500mg',c:'Vitamin',p:30,e:'2027-11-20',q:60},
-  {b:'B-1004',n:'Cetirizine 10mg',c:'Cold & Flu',p:18,e:'2026-06-30',q:25},
-  {b:'B-1005',n:'Antacid Gel',c:'Antacid',p:55,e:'2027-01-10',q:0}
+  {b:'B-1001',n:'Paracetamol 500mg',c:'Painkiller',co:'Sun Pharma',m:'2026-02-01',p:12,e:'2027-08-01',q:120},
+  {b:'B-1002',n:'Amoxicillin 250mg',c:'Antibiotic',co:'Cipla Ltd',m:'2025-09-15',p:45,e:'2027-03-15',q:8},
+  {b:'B-1003',n:'Vitamin C 500mg',c:'Vitamin',co:'Dr. Reddy\'s',m:'2026-05-20',p:30,e:'2027-11-20',q:60},
+  {b:'B-1004',n:'Cetirizine 10mg',c:'Cold & Flu',co:'Lupin Ltd',m:'2024-06-30',p:18,e:'2026-06-30',q:25},
+  {b:'B-1005',n:'Antacid Gel',c:'Antacid',co:'Zydus Cadila',m:'2025-01-10',p:55,e:'2027-01-10',q:0}
 ];
-try{const s=localStorage.getItem('curacare');if(s)meds=JSON.parse(s)}catch(e){}
+try{const s=localStorage.getItem('curacare2');if(s)meds=JSON.parse(s)}catch(e){}
 const $=id=>document.getElementById(id);
 const logs=[];
-function save(){try{localStorage.setItem('curacare',JSON.stringify(meds))}catch(e){}}
+function save(){try{localStorage.setItem('curacare2',JSON.stringify(meds))}catch(e){}}
 function log(t){logs.unshift({t,time:new Date().toLocaleTimeString()});logs.length=Math.min(logs.length,30);$('log').innerHTML=logs.map(l=>'<li><time>'+l.time+'</time>'+l.t+'</li>').join('')}
 function status(m){if(m.e<today)return'exp';if(m.q===0)return'out';if(m.q<=10)return'low';return'ok'}
 const label={ok:'In stock',low:'Low stock',out:'Out of stock',exp:'Expired'};
@@ -128,22 +131,23 @@ function render(){
   $('s3').textContent=meds.filter(m=>status(m)==='low').length;
   $('s4').textContent=meds.filter(m=>status(m)==='exp').length;
   const q=$('q').value.toLowerCase(),f=$('f').value;
-  const list=meds.filter(m=>(f==='all'||status(m)===f)&&(m.n+m.c+m.b).toLowerCase().includes(q));
+  const list=meds.filter(m=>(f==='all'||status(m)===f)&&(m.n+m.c+m.b+m.co).toLowerCase().includes(q));
   $('rows').innerHTML=list.length?list.map(m=>{const s=status(m),i=meds.indexOf(m);
-    return '<tr><td>'+esc(m.b)+'</td><td><b>'+esc(m.n)+'</b></td><td>'+esc(m.c)+'</td><td>₹'+m.p+'</td><td>'+m.e+'</td><td>'+m.q+'</td><td><span class="tag '+cls[s]+'">'+label[s]+'</span></td><td>'
+    return '<tr><td>'+esc(m.b)+'</td><td><b>'+esc(m.n)+'</b></td><td>'+esc(m.c)+'</td><td>'+esc(m.co)+'</td><td>₹'+m.p+'</td><td>'+m.m+'</td><td>'+m.e+'</td><td>'+m.q+'</td><td><span class="tag '+cls[s]+'">'+label[s]+'</span></td><td>'
     +'<button class="s" onclick="sell('+i+')"'+(s==='ok'||s==='low'?'':' disabled style="opacity:.4"')+'>Sell 1</button>'
     +'<button class="s g" onclick="restock('+i+')">+10 Stock</button>'
-    +'<button class="s d" onclick="del('+i+')">Delete</button></td></tr>'}).join(''):'<tr><td colspan="8" class="empty">No medicines found.</td></tr>';
+    +'<button class="s d" onclick="del('+i+')">Delete</button></td></tr>'}).join(''):'<tr><td colspan="10" class="empty">No medicines found.</td></tr>';
 }
 function sell(i){const m=meds[i];if(m.q>0&&m.e>=today){m.q--;log('Sold 1 unit of '+esc(m.n)+' (₹'+m.p+')');save();render()}}
 function restock(i){const m=meds[i];m.q+=10;log('Restocked 10 units of '+esc(m.n));save();render()}
 function del(i){log('Removed '+esc(meds[i].n));meds.splice(i,1);save();render()}
 $('addBtn').onclick=()=>{
-  const n=$('n').value.trim(),b=$('b').value.trim(),e=$('e').value,p=parseFloat($('p').value),u=parseInt($('u').value);
-  if(!n||!b||!e||isNaN(p)||isNaN(u)){log('Please fill in all fields to add a medicine.');return}
+  const n=$('n').value.trim(),b=$('b').value.trim(),co=$('co').value.trim(),mf=$('mf').value,e=$('e').value,p=parseFloat($('p').value),u=parseInt($('u').value);
+  if(!n||!b||!co||!mf||!e||isNaN(p)||isNaN(u)){log('Please fill in all fields to add a medicine.');return}
+  if(mf>=e){log('Manufacturing date must be before the expiry date.');return}
   if(meds.some(m=>m.b===b)){log('Batch ID '+esc(b)+' already exists.');return}
-  meds.push({b,n,c:$('c').value,p,e,q:u});log('Added '+esc(n)+' ('+u+' units)');
-  ['n','b','p','e','u'].forEach(k=>$(k).value='');save();render();
+  meds.push({b,n,co,m:mf,c:$('c').value,p,e,q:u});log('Added '+esc(n)+' ('+u+' units)');
+  ['n','b','co','mf','p','e','u'].forEach(k=>$(k).value='');save();render();
 };
 $('q').oninput=render;$('f').onchange=render;
 $('reset').onclick=()=>{$('q').value='';$('f').value='all';render()};
